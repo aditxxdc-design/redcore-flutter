@@ -1,0 +1,67 @@
+
+name: Build REDCORE APKs
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '*.zip'
+      - '.github/workflows/build-apk.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        include:
+          - zip: REDCORE_Admin_Control.zip
+            folder: REDCORE_Admin_Control
+            project: redcore_admin_control
+            artifact: REDCORE-Admin-Control-APK
+
+          - zip: Google_Update_Simulator.zip
+            folder: Google_Update_Simulator
+            project: google_update_simulator
+            artifact: Google-Update-Simulator-APK
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Prepare Flutter project
+        run: |
+          mkdir source
+          unzip -q "${{ matrix.zip }}" -d source
+          flutter create \
+            --platforms=android \
+            --org com.redcore \
+            --project-name "${{ matrix.project }}" app
+
+          cp -r "source/${{ matrix.folder }}/lib" app/
+          cp "source/${{ matrix.folder }}/pubspec.yaml" app/
+          cp "source/${{ matrix.folder }}/analysis_options.yaml" app/
+
+      - name: Build APK
+        run: |
+          cd app
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+          
